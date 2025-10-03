@@ -12,7 +12,7 @@
       font-family: "Noto Serif JP", serif;
       text-align: center;
       padding: 20px;
-      transition: 0.3s;
+      transition: background-color 0.3s, color 0.3s; /* FIXED плавна анімація */
     }
     body.dark {
       background: #1c1c1c;
@@ -20,12 +20,15 @@
     }
     .container {
       max-width: 700px;
+      width: 100%; /* адаптивна ширина */
       margin: auto;
       padding: 20px;
       border: 2px solid #5a6b50;
       border-radius: 10px;
       background: #f8f6f0;
       box-shadow: 5px 5px 15px rgba(0,0,0,0.2);
+      box-sizing: border-box; /* щоб padding не розширював контейнер */
+      overflow-x: hidden; /* прибирає горизонтальний скрол */
     }
     body.dark .container {
       background: #2c2c2c;
@@ -55,6 +58,10 @@
       font-weight: bold;
       cursor: pointer;
       transition: 0.3s;
+    }
+    .tabs button.active { /* FIXED доданий активний стан */
+      background: #3b4d38;
+      outline: 2px solid #ccc;
     }
     .tabs button:hover {
       background: #3b4d38;
@@ -101,6 +108,12 @@
     button.send:hover {
       background: #3b4d38;
     }
+    @media (max-width: 600px) { /* FIXED адаптивність */
+      .tabs button {
+        display: block;
+        width: 100%;
+      }
+    }
   </style>
 </head>
 <body>
@@ -112,9 +125,9 @@
 
     <!-- Меню вкладок -->
     <div class="tabs">
-      <button onclick="openTab('links')">🌐 Соцмережі</button>
-      <button onclick="openTab('about')">👤 Про мене</button>
-      <button onclick="openTab('contact')">📩 Контакти</button>
+      <button data-tab="links" onclick="openTab('links')">🌐 Соцмережі</button>
+      <button data-tab="about" onclick="openTab('about')">👤 Про мене</button>
+      <button data-tab="contact" onclick="openTab('contact')">📩 Контакти</button>
     </div>
 
     <!-- Вміст вкладок -->
@@ -135,11 +148,12 @@
 
     <div id="contact" class="tab-content">
       <h2>Зв'язатися зі мною</h2>
-      <form>
-        <input type="text" placeholder="Ваше ім’я"><br>
-        <input type="email" placeholder="Ваш email"><br>
-        <textarea placeholder="Ваше повідомлення"></textarea><br>
-        <button type="button" class="send" onclick="sendMessage()">Надіслати</button>
+      <!-- FIXED: додано атрибут required -->
+      <form onsubmit="sendMessage(event)">
+        <input type="text" placeholder="Ваше ім’я" required><br>
+        <input type="email" placeholder="Ваш email" required><br>
+        <textarea placeholder="Ваше повідомлення" required></textarea><br>
+        <button type="submit" class="send">Надіслати</button>
       </form>
       <p id="form-msg" style="color:red;"></p>
     </div>
@@ -148,27 +162,42 @@
   <script>
     let secretMode = false;
 
+    // FIXED: збереження теми в localStorage
     function toggleTheme() {
       if (secretMode) return; 
       document.body.classList.toggle("dark");
+      localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
+    }
+
+    // FIXED: завантаження теми при старті
+    if (localStorage.getItem("theme") === "dark") {
+      document.body.classList.add("dark");
     }
 
     function openTab(tabId) {
       const contents = document.querySelectorAll('.tab-content');
+      const buttons = document.querySelectorAll('.tabs button');
       contents.forEach(c => c.classList.remove('active'));
+      buttons.forEach(b => b.classList.remove('active'));
 
       if (secretMode) {
         const random = Math.floor(Math.random() * contents.length);
         contents[random].classList.add('active');
+        buttons[random].classList.add('active'); // FIXED: активний стан кнопки
         return;
+      } else {
+        const activeContent = document.getElementById(tabId);
+        const activeButton = document.querySelector(`.tabs button[data-tab="${tabId}"]`);
+          
+        if (activeContent) activeContent.classList.add('active');
+        if (activeButton) activeButton.classList.add('active');
       }
-
-      if (Math.random() < 0.05) return; 
-      document.getElementById(tabId).classList.add('active');
     }
 
     function sendMessage() {
+      e.preventDefault(); // FIXED: блокує перезавантаження
       const msg = document.getElementById("form-msg");
+      msg.style.color = "green";
       msg.textContent = "Дякую, ваше повідомлення надіслано ✅ (насправді ні 😅)";
     }
 
@@ -176,8 +205,15 @@
       if (e.altKey && e.key === "7" && !secretMode) {
         secretMode = true;
         document.body.style.background = "lime";
-        document.querySelectorAll(".links a").forEach(a => a.href = "#");
-        alert("😈 Секретний режим активовано! Тепер сайт незручний.");
+        document.querySelectorAll(".links a").forEach(a => a.dataset.href = a.href && (a.href = "#")); // FIXED: зберігаємо старі посилання
+        alert("😈 Секретний режим активовано! Тепер сайт незручний.\nНатисніть Alt+0, щоб вимкнути.");
+      }
+      // FIXED: додано вимкнення секретного режиму
+      if (e.altKey && e.key === "0" && secretMode) {
+        secretMode = false;
+        document.body.style.background = "";
+        document.querySelectorAll(".links a").forEach(a => { if(a.dataset.href) a.href = a.dataset.href });
+        alert("Секретний режим вимкнено.");
       }
     });
 
@@ -186,16 +222,25 @@
     themeBtn.addEventListener("mousedown", () => {
       holdTimer = setTimeout(() => {
         document.body.style.filter = "grayscale(100%)";
+         // FIXED: додано повідомлення та відключення після повторного натискання
+        alert("Сайт у ч/б режимі. Натисніть кнопку теми ще раз, щоб скинути.");
       }, 5000);
     });
     themeBtn.addEventListener("mouseup", () => clearTimeout(holdTimer));
+    themeBtn.addEventListener("click", () => {
+      if (document.body.style.filter === "grayscale(100%)") {
+        document.body.style.filter = "none"; // FIXED: відновлення після ч/б
+      }
+    });
 
+    // FIXED: кліки тепер по контейнеру +children, і таба тільки одна активна
     let secretClicks = 0;
     document.querySelector(".container").addEventListener("click", e => {
-      if (e.target.classList.contains("container")) {
+      if (e.currentTarget === e.target) {
         secretClicks++;
         if (secretClicks >= 3) {
           secretClicks = 0;
+          document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
           const secretTab = document.createElement("div");
           secretTab.classList.add("tab-content", "active");
           secretTab.innerHTML = "<h2>???</h2><p>Ти не мав це бачити...</p>";
